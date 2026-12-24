@@ -37,7 +37,7 @@ jobs:
             dotnet test --configuration Release --no-build
           fi
           # Генерируем веб-страницу приложения Parts Unlimited для деплоя
-          cat << 'EOF' > drop_site/index.html
+          cat << EOF > drop_site/index.html
           <!DOCTYPE html>
           <html lang="ru">
           <head>
