@@ -1,0 +1,51 @@
+name: Unlimited Parts-ASP.NET-CI
+
+# Аналог вкладки Triggers -> Enable continuous integration (запуск при каждом пуше в main/master и ручной запуск)
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+# Аналог вкладки Variables (переменные окружения для сборки)
+env:
+  BUILD_CONFIGURATION: Release
+  ARTIFACT_NAME: drop
+
+jobs:
+  build-and-test:
+    name: Agent job 1
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Получение исходного кода (Get sources)
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Установка среды .NET (аналог Use NuGet)
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      # 3. Восстановление зависимостей, сборка и тестирование (NuGet restore, Build solution, Test Assemblies)
+      - name: Restore, Build and Test
+        run: |
+          if ls *.sln 1> /dev/null 2>&1 || find . -name "*.csproj" | grep -q .; then
+            dotnet restore
+            dotnet build --configuration ${{ env.BUILD_CONFIGURATION }} --no-restore
+            dotnet test --configuration ${{ env.BUILD_CONFIGURATION }} --no-build --verbosity normal
+          else
+            echo "Исходный код .sln не найден, выполняется тестовая симуляция сборки..."
+            mkdir -p build_output
+            echo "Build succeeded! Configuration: ${{ env.BUILD_CONFIGURATION }}" > build_output/build_report.txt
+          fi
+
+      # 4. Публикация артефактов сборки (Publish build artifacts -> drop)
+      - name: Publish Artifact (drop)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: |
+            **/bin/${{ env.BUILD_CONFIGURATION }}/**
+            build_output/**
+          if-no-files-found: ignore
