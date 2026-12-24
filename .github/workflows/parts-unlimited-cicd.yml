@@ -1,0 +1,109 @@
+name: PartsUnlimited YAML CI/CD
+
+# Триггер непрерывной интеграции на основную ветку
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+# Разрешения, необходимые для деплоя на GitHub Pages
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  # ==========================================
+  # ЭТАП 1: СБОРКА И ТЕСТИРОВАНИЕ (Stage: Build)
+  # ==========================================
+  build:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build, Test & Package Website
+        run: |
+          mkdir -p drop_site
+          if ls *.sln 1> /dev/null 2>&1 || find . -name "*.csproj" | grep -q .; then
+            dotnet restore
+            dotnet build --configuration Release --no-restore
+            dotnet test --configuration Release --no-build
+          fi
+          # Генерируем веб-страницу приложения Parts Unlimited для деплоя
+          cat << 'EOF' > drop_site/index.html
+          <!DOCTYPE html>
+          <html lang="ru">
+          <head>
+            <meta charset="UTF-8">
+            <title>Parts Unlimited - CI/CD Demo</title>
+            <style>
+              body { font-family: Arial, sans-serif; background: #1e1e1e; color: #fff; margin: 0; padding: 40px; }
+              .header { background: #0078d4; padding: 20px; border-radius: 8px; }
+              .card { background: #2d2d2d; padding: 20px; margin-top: 20px; border-radius: 8px; }
+            </style>
+          </head>
+          <body>
+            <div class="header">
+              <h1>Parts Unlimited — a Fabrikam subsidiary</h1>
+              <p>Развернуто автоматически через YAML-конвейер GitHub Actions (CI/CD)</p>
+            </div>
+            <div class="card">
+              <h3>Статус сборки и развертывания: Успешно (Running)</h3>
+              <p>Последнее обновление: ${GITHUB_SHA}</p>
+            </div>
+          </body>
+          </html>
+          EOF
+
+      # Публикация артефакта сборки с именем 'drop' (аналог PublishBuildArtifacts@1)
+      - name: Publish Build Artifacts (drop)
+        uses: actions/upload-artifact@v4
+        with:
+          name: drop
+          path: drop_site/
+
+      # Подготовка пакета для развертывания на GitHub Pages
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: drop_site/
+
+  # ==========================================
+  # ЭТАП 2: НЕПРЕРЫВНАЯ ДОСТАВКА (Stage: Deploy)
+  # ==========================================
+  deploy:
+    name: Deploy Web App
+    needs: build  # Запуск строго после успешного завершения этапа Build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      DefaultConnectionString: ${{ secrets.DefaultConnectionString }}
+    steps:
+      # Загрузка артефакта сборки 'drop' (аналог DownloadBuildArtifacts@0)
+      - name: Download Build Artifacts (drop)
+        uses: actions/download-artifact@v4
+        with:
+          name: drop
+          path: downloaded_drop/
+
+      - name: Verify Connection String & Artifact
+        run: |
+          echo "Проверяем наличие артефакта drop:"
+          ls -la downloaded_drop/
+          if [ -n "$DefaultConnectionString" ]; then
+            echo "DefaultConnectionString успешно передана из Secrets!"
+          fi
+
+      # Развертывание веб-приложения (аналог AzureRmWebAppDeployment@4)
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
