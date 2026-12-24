@@ -51,7 +51,7 @@ jobs:
           </head>
           <body>
             <div class="header">
-              <h1>Parts Unlimited — a Fabrikam subsidiary</h1>
+              <h1>Parts Unlimited — Главная страница</h1>
               <p>Развернуто автоматически через YAML-конвейер GitHub Actions (CI/CD)</p>
             </div>
             <div class="card">
